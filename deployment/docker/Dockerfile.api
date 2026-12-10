@@ -1,0 +1,17 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY LinkedInGrowthAgent.sln ./
+COPY src/LinkedInGrowthAgent.Domain/LinkedInGrowthAgent.Domain.csproj src/LinkedInGrowthAgent.Domain/
+COPY src/LinkedInGrowthAgent.Application/LinkedInGrowthAgent.Application.csproj src/LinkedInGrowthAgent.Application/
+COPY src/LinkedInGrowthAgent.Infrastructure/LinkedInGrowthAgent.Infrastructure.csproj src/LinkedInGrowthAgent.Infrastructure/
+COPY src/LinkedInGrowthAgent.API/LinkedInGrowthAgent.API.csproj src/LinkedInGrowthAgent.API/
+RUN dotnet restore src/LinkedInGrowthAgent.API/LinkedInGrowthAgent.API.csproj
+COPY src/ src/
+RUN dotnet publish src/LinkedInGrowthAgent.API/LinkedInGrowthAgent.API.csproj -c Release -o /app/publish --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+EXPOSE 8080
+ENV ASPNETCORE_URLS=http://+:8080
+COPY --from=build /app/publish .
+ENTRYPOINT ["dotnet", "LinkedInGrowthAgent.API.dll"]

@@ -1,0 +1,64 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: lga-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "YourStrong!Passw0rd123"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P YourStrong!Passw0rd123 -C -Q 'SELECT 1' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile.api
+    container_name: lga-api
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=LinkedInGrowthAgentDb;User Id=sa;Password=YourStrong!Passw0rd123;TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Jwt__SecretKey: "${Jwt__SecretKey:-DEV-ONLY-DOCKER-SECRET-KEY-REPLACE-IN-PROD-64-CHARS-MINIMUM!!}"
+      AzureOpenAI__Endpoint: "${AzureOpenAI__Endpoint:-https://YOUR-RESOURCE-NAME.openai.azure.com/}"
+      AzureOpenAI__ApiKey: "${AzureOpenAI__ApiKey:-REPLACE_WITH_AZURE_OPENAI_API_KEY}"
+      AzureOpenAI__UseMockWhenUnconfigured: "true"
+      LinkedIn__ClientId: "${LinkedIn__ClientId:-YOUR_LINKEDIN_CLIENT_ID}"
+      LinkedIn__ClientSecret: "${LinkedIn__ClientSecret:-YOUR_LINKEDIN_CLIENT_SECRET}"
+    ports:
+      - "5000:8080"
+
+  worker:
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile.worker
+    container_name: lga-worker
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=LinkedInGrowthAgentDb;User Id=sa;Password=YourStrong!Passw0rd123;TrustServerCertificate=True;MultipleActiveResultSets=true"
+      AzureOpenAI__Endpoint: "${AzureOpenAI__Endpoint:-https://YOUR-RESOURCE-NAME.openai.azure.com/}"
+      AzureOpenAI__ApiKey: "${AzureOpenAI__ApiKey:-REPLACE_WITH_AZURE_OPENAI_API_KEY}"
+      AzureOpenAI__UseMockWhenUnconfigured: "true"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile.frontend
+    container_name: lga-frontend
+    depends_on:
+      - api
+    ports:
+      - "4200:80"
+
+volumes:
+  sqlserver_data:

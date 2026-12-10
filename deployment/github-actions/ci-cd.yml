@@ -1,0 +1,4 @@
+name: LinkedIn AI Growth Agent CI/CD (Mirror)
+# Canonical workflow located at .github/workflows/ci-cd.yml
+on:
+  workflow_dispatch:
